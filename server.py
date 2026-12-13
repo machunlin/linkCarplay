@@ -23,7 +23,10 @@ def websocket_handler(connection):
     print(f"[WebSocket] connected: {remote}")
     try:
         connection.send("LinkCarPlay WebSocket echo ready")
-        for message in connection:
+        while True:
+            message = connection.recv()
+            if message is None:
+                break
             print(f"[WebSocket] {remote}: {message}")
             connection.send(f"echo: {message}")
     except Exception as exc:
