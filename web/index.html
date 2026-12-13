@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#101820">
+  <title>LinkCarPlay · 车机连接验证</title>
+  <style>
+    :root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#101820;color:#e8eef2}
+    *{box-sizing:border-box}body{margin:0;padding:24px;max-width:900px;margin-inline:auto}
+    h1{font-size:26px;margin:0 0 8px}p{color:#aebbc5;line-height:1.55}
+    .card{background:#1b2933;border:1px solid #344653;border-radius:14px;padding:18px;margin:16px 0}
+    .row{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #344653}
+    .row:last-child{border:0}.status{font-weight:650}.ok{color:#6ee7a8}.bad{color:#ff9d9d}.warn{color:#ffd479}
+    button{border:0;border-radius:9px;padding:12px 16px;background:#4da3ff;color:#071521;font-weight:700;font-size:15px;margin:8px 8px 0 0}
+    #log{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,monospace;color:#c7d4dd;min-height:60px}
+    #touchpad{height:150px;border:2px dashed #597080;border-radius:12px;display:grid;place-items:center;color:#aebbc5;touch-action: manipulation}
+    small{color:#91a2ae}
+  </style>
+</head>
+<body>
+  <h1>LinkCarPlay 车机连接验证</h1>
+  <p>阶段 MVP-0：验证目标车机的网页入口、局域网通信和输入能力。本页面不是 CarPlay 接收器。</p>
+  <section class="card">
+    <h2>浏览器能力</h2>
+    <div id="checks"></div>
+  </section>
+  <section class="card">
+    <h2>局域网连接测试</h2>
+    <p>在运行本页面的电脑上启动测试服务后，点击连接。默认测试地址为当前页面同源的 <code>/ws</code>。</p>
+    <button id="wsConnect">连接 WebSocket</button>
+    <button id="wsClose">断开</button>
+    <div id="wsStatus" class="status warn">尚未测试</div>
+  </section>
+  <section class="card">
+    <h2>触控测试</h2>
+    <div id="touchpad">请在此区域点击或触摸</div>
+    <p id="touchStatus">尚未检测到输入事件</p>
+  </section>
+  <section class="card">
+    <h2>运行日志</h2>
+    <div id="log">页面已加载。</div>
+    <button id="clearLog">清空日志</button>
+  </section>
+  <p><small>说明：API 存在只代表浏览器声明支持，不代表硬件视频解码、CarPlay 协议或原车屏幕显示已通过验证。</small></p>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const log = (message) => {
+    const line = new Date().toLocaleTimeString() + "  " + message;
+    $("log").textContent = line + "\n" + $("log").textContent;
+  };
+  const checks = [
+    ["WebSocket", "WebSocket" in window],
+    ["WebCodecs VideoDecoder", "VideoDecoder" in window],
+    ["WebCodecs VideoEncoder", "VideoEncoder" in window],
+    ["MediaSource (MSE)", "MediaSource" in window],
+    ["Pointer Events", "PointerEvent" in window],
+    ["触控能力", navigator.maxTouchPoints > 0],
+    ["安全上下文", window.isSecureContext]
+  ];
+  $("checks").innerHTML = checks.map(([name, ok]) =>
+    '<div class="row"><span>' + name + '</span><span class="status ' + (ok ? "ok" : "bad") + '">' + (ok ? "支持" : "未检测到") + '</span></div>'
+  ).join("");
+  checks.forEach(([name, ok]) => log(name + ": " + (ok ? "支持" : "未检测到")));
+
+  let socket;
+  $("wsConnect").addEventListener("click", () => {
+    if (!("WebSocket" in window)) return;
+    const url = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
+    try {
+      socket = new WebSocket(url);
+      $("wsStatus").textContent = "正在连接 " + url;
+      $("wsStatus").className = "status warn";
+      socket.onopen = () => { $("wsStatus").textContent = "连接成功"; $("wsStatus").className = "status ok"; log("WebSocket 已连接"); };
+      socket.onmessage = event => log("收到消息: " + event.data);
+      socket.onerror = () => { $("wsStatus").textContent = "连接失败"; $("wsStatus").className = "status bad"; log("WebSocket 错误"); };
+      socket.onclose = event => log("WebSocket 已关闭，code=" + event.code);
+    } catch (error) {
+      $("wsStatus").textContent = "连接异常: " + error.message;
+      $("wsStatus").className = "status bad";
+      log("WebSocket 异常: " + error.message);
+    }
+  });
+  $("wsClose").addEventListener("click", () => socket && socket.close());
+  $("touchpad").addEventListener("pointerdown", event => {
+    $("touchStatus").textContent = "检测到输入: " + event.pointerType + "，坐标 (" + Math.round(event.offsetX) + ", " + Math.round(event.offsetY) + ")";
+    log("PointerEvent: " + event.pointerType + " x=" + Math.round(event.offsetX) + " y=" + Math.round(event.offsetY));
+  });
+  $("clearLog").addEventListener("click", () => $("log").textContent = "");
+})();
+</script>
+</body>
+</html>
