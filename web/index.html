@@ -21,35 +21,22 @@
 <body>
   <h1>LinkCarPlay 车机连接验证</h1>
   <p>阶段 MVP-0：验证目标车机的网页入口、局域网通信和输入能力。本页面不是 CarPlay 接收器。</p>
-  <section class="card">
-    <h2>浏览器能力</h2>
-    <div id="checks"></div>
-  </section>
+  <section class="card"><h2>浏览器能力</h2><div id="checks"></div></section>
   <section class="card">
     <h2>局域网连接测试</h2>
-    <p>在运行本页面的电脑上启动测试服务后，点击连接。默认测试地址为当前页面同源的 <code>/ws</code>。</p>
-    <button id="wsConnect">连接 WebSocket</button>
-    <button id="wsClose">断开</button>
+    <p>点击连接，测试车机浏览器到运行 LinkCarPlay 的电脑之间的 WebSocket 双向通信。</p>
+    <button id="wsConnect">连接 WebSocket</button><button id="wsClose">断开</button>
     <div id="wsStatus" class="status warn">尚未测试</div>
   </section>
   <section class="card">
-    <h2>触控测试</h2>
-    <div id="touchpad">请在此区域点击或触摸</div>
-    <p id="touchStatus">尚未检测到输入事件</p>
+    <h2>触控测试</h2><div id="touchpad">请在此区域点击或触摸</div><p id="touchStatus">尚未检测到输入事件</p>
   </section>
-  <section class="card">
-    <h2>运行日志</h2>
-    <div id="log">页面已加载。</div>
-    <button id="clearLog">清空日志</button>
-  </section>
-  <p><small>说明：API 存在只代表浏览器声明支持，不代表硬件视频解码、CarPlay 协议或原车屏幕显示已通过验证。</small></p>
+  <section class="card"><h2>运行日志</h2><div id="log">页面已加载。</div><button id="clearLog">清空日志</button></section>
+  <p><small>API 存在不代表硬件视频解码、CarPlay 协议或原车屏幕显示已通过验证。</small></p>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const log = (message) => {
-    const line = new Date().toLocaleTimeString() + "  " + message;
-    $("log").textContent = line + "\n" + $("log").textContent;
-  };
+  const log = message => { $("log").textContent = new Date().toLocaleTimeString() + "  " + message + "\n" + $("log").textContent; };
   const checks = [
     ["WebSocket", "WebSocket" in window],
     ["WebCodecs VideoDecoder", "VideoDecoder" in window],
@@ -66,14 +53,18 @@
 
   let socket;
   $("wsConnect").addEventListener("click", () => {
-    if (!("WebSocket" in window)) return;
-    const url = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
+    const url = (location.protocol === "https:" ? "wss://" : "ws://") + location.hostname + ":8765/";
     try {
       socket = new WebSocket(url);
       $("wsStatus").textContent = "正在连接 " + url;
       $("wsStatus").className = "status warn";
-      socket.onopen = () => { $("wsStatus").textContent = "连接成功"; $("wsStatus").className = "status ok"; log("WebSocket 已连接"); };
-      socket.onmessage = event => log("收到消息: " + event.data);
+      socket.onopen = () => {
+        $("wsStatus").textContent = "连接成功，双向通信正常";
+        $("wsStatus").className = "status ok";
+        log("WebSocket 已连接");
+        socket.send("linkCarplay probe");
+      };
+      socket.onmessage = event => log("收到服务端消息: " + event.data);
       socket.onerror = () => { $("wsStatus").textContent = "连接失败"; $("wsStatus").className = "status bad"; log("WebSocket 错误"); };
       socket.onclose = event => log("WebSocket 已关闭，code=" + event.code);
     } catch (error) {
