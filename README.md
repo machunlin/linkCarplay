@@ -35,6 +35,7 @@
 
 - [项目路线图](docs/00-roadmap.md)
 - [系统架构设计](docs/01-system-architecture.md)
+- [技术选型与开源源码审计](docs/audits/technical-selection.md)
 - [技术决策记录](docs/decisions/README.md)
 
 ## 阶段概览
